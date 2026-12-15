@@ -1,29 +1,29 @@
 {
-  "id": "https://github.io",
+  "id": "/Todocosmic/",
   "name": "Cosmic to do",
   "short_name": "Cosmic to do",
   "description": "Minimal swipe to-do list with offline support",
-  "start_url": "https://github.io",
-  "scope": "https://github.io",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#020108",
   "theme_color": "#020108",
   "icons": [
     {
-      "src": "https://github.io",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "https://github.io",
+      "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "https://github.io",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
