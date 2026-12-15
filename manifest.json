@@ -1,0 +1,19 @@
+{
+  "name": "Cosmic to do",
+  "short_name": "Cosmic to do",
+  "description": "Minimal swipe to-do list with offline support",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#020108",
+  "theme_color": "#020108",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
