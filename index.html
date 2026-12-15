@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#030014" />
+  <meta name="theme-color" content="#020108" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Cosmic to do" />
@@ -85,18 +86,26 @@
       color: var(--text-main);
     }
 
-    /* Font Popover Menu */
-    .font-popover {
+    .text-btn.install-highlight {
+      color: #818cf8;
+    }
+
+    .text-btn.install-highlight:hover {
+      color: #c7d2fe;
+    }
+
+    /* Popover Menus (Font & Install) */
+    .popover-menu {
       position: absolute;
       top: 28px;
       right: 0;
-      width: 220px;
+      width: 235px;
       background: rgba(11, 8, 36, 0.96);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 10px;
-      padding: 10px;
+      padding: 12px;
       z-index: 100;
       box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
       opacity: 0;
@@ -105,10 +114,20 @@
       transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    .font-popover.open {
+    .popover-menu.open {
       opacity: 1;
       transform: translateY(0) scale(1);
       pointer-events: auto;
+    }
+
+    .install-guide {
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #d1d5db;
+    }
+
+    .install-guide strong {
+      color: #fff;
     }
 
     .font-list {
@@ -410,12 +429,18 @@
         <div class="remaining-count" id="remaining-count">2 tasks remaining</div>
       </div>
       <div class="header-actions">
+        <button class="text-btn install-highlight" id="install-btn">install</button>
         <button class="text-btn" id="font-btn">Aa font</button>
         <button class="text-btn" id="delete-all-btn">delete all</button>
       </div>
 
+      <!-- Install App Instructions Popover -->
+      <div class="popover-menu" id="install-popover">
+        <div class="install-guide" id="install-guide-text"></div>
+      </div>
+
       <!-- Custom Font Manager Popover -->
-      <div class="font-popover" id="font-popover">
+      <div class="popover-menu" id="font-popover">
         <div class="font-list" id="font-list"></div>
         <button class="upload-font-btn" id="upload-font-trigger">+ Upload font (.ttf, .otf, .woff)</button>
         <input type="file" id="font-file-input" accept=".ttf,.otf,.woff,.woff2" style="display:none" />
@@ -441,7 +466,7 @@
     // ==========================================
     // 1. COSMIC TO-DO ICON & PWA MANIFEST
     // ==========================================
-    function generateCosmicIcon() {
+    function setupInstallablePWA() {
       const canvas = document.createElement('canvas');
       canvas.width = 512;
       canvas.height = 512;
@@ -471,26 +496,89 @@
       const manifest = {
         name: 'Cosmic to do',
         short_name: 'Cosmic to do',
-        start_url: '.',
+        description: 'Minimal swipe to-do list with offline support',
+        start_url: location.href,
+        scope: location.origin + location.pathname.replace(/[^/]*$/, ''),
         display: 'standalone',
+        orientation: 'portrait',
         background_color: '#020108',
         theme_color: '#020108',
-        icons: [{ src: dataUrl, sizes: '512x512', type: 'image/png' }]
+        icons: [
+          { src: dataUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+          { src: dataUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+        ]
       };
-      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-      document.getElementById('manifest-link').href = URL.createObjectURL(manifestBlob);
+
+      const manifestEncoded = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+      document.getElementById('manifest-link').href = manifestEncoded;
     }
-    generateCosmicIcon();
+    setupInstallablePWA();
 
     // ==========================================
-    // 2. OFFLINE SERVICE WORKER
+    // 2. NATIVE INSTALL PROMPT HANDLER
+    // ==========================================
+    let deferredInstallPrompt = null;
+    const installBtn = document.getElementById('install-btn');
+    const installPopover = document.getElementById('install-popover');
+    const installGuideText = document.getElementById('install-guide-text');
+
+    // Hide install button if already running as an installed standalone app
+    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+      installBtn.style.display = 'none';
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      installBtn.style.display = 'none';
+      installPopover.classList.remove('open');
+    });
+
+    installBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      fontPopover.classList.remove('open');
+
+      // If browser supports native one-click install prompt (Chrome, Android, Edge)
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        if (outcome === 'accepted') {
+          deferredInstallPrompt = null;
+        }
+        return;
+      }
+
+      // Otherwise show platform-specific instructions
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      const isLocalFile = location.protocol === 'file:';
+
+      if (isLocalFile) {
+        installGuideText.innerHTML = `<strong>To install as an app:</strong><br>Host this file on a free HTTPS link (like <strong>netlify.com</strong>), open that link on your phone, and tap <strong>install</strong>.`;
+      } else if (isIOS) {
+        installGuideText.innerHTML = `<strong>Install on iPhone/iPad:</strong><br>1. Tap the <strong>Share</strong> icon (square with arrow) at the bottom of Safari.<br>2. Scroll down and tap <strong>Add to Home Screen</strong>.`;
+      } else {
+        installGuideText.innerHTML = `<strong>Install App:</strong><br>Open your browser menu (<strong>⋮</strong>) and tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.`;
+      }
+
+      installPopover.classList.toggle('open');
+    });
+
+    // ==========================================
+    // 3. OFFLINE SERVICE WORKER
     // ==========================================
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       const swCode = `
-        const CACHE_NAME = 'cosmic-todo-v2';
+        const CACHE_NAME = 'cosmic-todo-v3';
         self.addEventListener('install', e => {
           e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./'])));
           self.skipWaiting();
+        });
+        self.addEventListener('activate', e => {
+          e.waitUntil(self.clients.claim());
         });
         self.addEventListener('fetch', e => {
           e.respondWith(
@@ -507,7 +595,7 @@
     }
 
     // ==========================================
-    // 3. PERMANENT CUSTOM FONT STORAGE (IndexedDB)
+    // 4. PERMANENT CUSTOM FONT STORAGE (IndexedDB)
     // ==========================================
     const DB_NAME = 'CosmicTodoFontsDB';
     const STORE_NAME = 'customFonts';
@@ -649,13 +737,13 @@
       });
     }
 
-    // Font Popover Controls
     const fontBtn = document.getElementById('font-btn');
     const fontPopover = document.getElementById('font-popover');
     const fontFileInput = document.getElementById('font-file-input');
 
     fontBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      installPopover.classList.remove('open');
       fontPopover.classList.toggle('open');
     });
 
@@ -675,12 +763,15 @@
       if (!fontPopover.contains(e.target) && e.target !== fontBtn) {
         fontPopover.classList.remove('open');
       }
+      if (!installPopover.contains(e.target) && e.target !== installBtn) {
+        installPopover.classList.remove('open');
+      }
     });
 
     loadSavedFonts();
 
     // ==========================================
-    // 4. TASK DATA & PERSISTENCE
+    // 5. TASK DATA & PERSISTENCE
     // ==========================================
     const STORAGE_KEY = 'cosmic_todo_data_v1';
     const defaultTasks = [
@@ -713,7 +804,7 @@
     }
 
     // ==========================================
-    // 5. SILKY 60FPS SWIPE PHYSICS
+    // 6. SILKY 60FPS SWIPE PHYSICS
     // ==========================================
     function attachSmoothSwipe(container, onComplete, onDelete) {
       let startX = 0;
@@ -734,7 +825,6 @@
       function updateFrame() {
         if (!isDragging) return;
 
-        // Rubber-band damping past threshold for tactile feel
         let visualX = currentX;
         if (Math.abs(currentX) > THRESHOLD) {
           const extra = Math.abs(currentX) - THRESHOLD;
@@ -802,12 +892,10 @@
         deleteBg.style.transition = 'opacity 0.25s ease';
 
         if (currentX >= THRESHOLD) {
-          // Smooth bounce back and toggle complete
           content.style.transform = 'translate3d(0, 0, 0)';
           completeBg.style.opacity = 0;
           setTimeout(onComplete, 180);
         } else if (currentX <= -THRESHOLD) {
-          // Smooth slide-out and collapse height
           content.style.transform = 'translate3d(-105%, 0, 0)';
           deleteBg.style.opacity = 0;
           setTimeout(() => {
@@ -815,7 +903,6 @@
             setTimeout(onDelete, 260);
           }, 140);
         } else {
-          // Snap back smoothly
           content.style.transform = 'translate3d(0, 0, 0)';
           completeBg.style.opacity = 0;
           deleteBg.style.opacity = 0;
@@ -824,7 +911,6 @@
         currentX = 0;
       };
 
-      // Touch Listeners
       container.addEventListener('touchstart', e => {
         handleStart(e.touches[0].clientX, e.touches[0].clientY);
       }, { passive: true });
@@ -836,7 +922,6 @@
       container.addEventListener('touchend', handleEnd);
       container.addEventListener('touchcancel', handleEnd);
 
-      // Mouse Listeners (Desktop testing)
       container.addEventListener('mousedown', e => {
         if (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT') return;
         handleStart(e.clientX, e.clientY);
@@ -846,7 +931,7 @@
     }
 
     // ==========================================
-    // 6. RENDER UI
+    // 7. RENDER UI
     // ==========================================
     function render() {
       const listEl = document.getElementById('task-list');
@@ -860,7 +945,6 @@
         const group = document.createElement('div');
         group.className = 'task-group';
 
-        // Main Task Row
         const taskSwipe = document.createElement('div');
         taskSwipe.className = 'swipe-container';
         taskSwipe.innerHTML = `
@@ -902,7 +986,6 @@
 
         group.appendChild(taskSwipe);
 
-        // Subtasks List
         const subWrapper = document.createElement('div');
         subWrapper.className = 'subtasks-wrapper';
 
@@ -955,7 +1038,6 @@
           subWrapper.appendChild(subSwipe);
         });
 
-        // Add Subtask Button or Input
         if (activeSubtaskInputId === task.id) {
           const input = document.createElement('input');
           input.type = 'text';
@@ -1003,7 +1085,6 @@
       return div.innerHTML;
     }
 
-    // Global Inputs
     document.getElementById('new-task-input').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && e.target.value.trim()) {
         tasks.push({
